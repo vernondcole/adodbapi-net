@@ -98,29 +98,21 @@ access api specification is found at:
 
 ### Module level attributes
 
-The PEP requires several module level attributes. Older versions of
-adodbapi (which was once all one big file) defined a hundred or two. I
-hate that, but can\'t break old code, so I decided to fix the problem
-for Python 3. If using Python3 the programmer must take the time to pick
-up the symbols she needs from apibase and ado\_consts.
+The PEP requires several module level attributes. Older versions of adodbapi (which was once all one big file) defined a hundred or two. Now the programmer must take the time to pick up any other symbols she needs from apibase and ado\_consts.
 
 Part of the adodbapi package\'s \_\_init\_\_.py looks something like
 this:
 
 ```python
-if sys.version_info < (3,0): # in Python 2, define all symbols, just like before
-    from apibase import *  # using this is bad
-    from ado_consts import *  # using this is worse
-else:
-    # but if the user is running Python 3, then keep the dictionary clean
-    from apibase import apilevel, threadsafety, paramstyle
-    from apibase import Warning, Error, InterfaceError, DatabaseError, DataError
-    from apibase import OperationalError, IntegrityError
-    from apibase import InternalError, ProgrammingError, NotSupportedError
-    from apibase import NUMBER, STRING, BINARY, DATETIME, ROWID
+from .apibase import apilevel, threadsafety, paramstyle
+from .apibase import Warning, Error, InterfaceError, DatabaseError, DataError
+from .apibase import OperationalError, IntegrityError
+from .apibase import InternalError, ProgrammingError, NotSupportedError
+from .apibase import NUMBER, STRING, BINARY, DATETIME, ROWID
 
-from adodbapi import connect, Connection, __version__
-version = 'adodbapi v' + __version__
+from .adodbapi import connect, Connection, __version__
+
+version = "adodbapi v" + __version__
 ```
 
 Please, use only those last four symbols from adodbapi. All others
@@ -136,7 +128,8 @@ set name
 
 ```python
 import adodbapi
-myConn = adodbapi.connect('myDataSetName')
+
+myConn = adodbapi.connect("myDataSetName")
 ```
 
 Which will work just fine, provided you (or someone) has done all of the
@@ -148,7 +141,8 @@ Usually, life is not so simple
 \...
 
 ```python
-import adodbapi 
+import adodbapi
+
 myhost = r".\SQLEXPRESS"
 mydatabase = "Northwind"
 myuser = "guest"
@@ -174,7 +168,7 @@ connStr = """Provider=SQLOLEDB.1; User ID=%(user)s;
 Password=%(password)s;\"Initial Catalog=%(database)s;
 Data Source= %(host)s"""
 
-myConn=adodbapi.connect(connStr, myuser, mypassword, myhost, mydatabase)
+myConn = adodbapi.connect(connStr, myuser, mypassword, myhost, mydatabase)
 ```
 
 Which will work.
@@ -183,7 +177,9 @@ It would be better documented, however, to use keyword, rather than
 positional arguments:
 
 ```python
-myConn = adodbapi.connect(connStr, user=myuser, password=mypassword, host=myhost, database=mydatabase)
+myConn = adodbapi.connect(
+    connStr, user=myuser, password=mypassword, host=myhost, database=mydatabase
+)
 ```
 
 In adodbapi, you may also pass keywords using a dictionary structure,
@@ -204,11 +200,13 @@ the dictionary. As an extension, I allow the first (or second)
 positional argument to be the keyword dictionary.
 
 ```python
-conn_args = {'host': r".\\SQLEXPRESS",
-    'database' : "Northwind",
-    'user': "guest",
-    'password' : "12345678"}
-conn_args['connection_string'] = """Provider=SQLOLEDB.1;
+conn_args = {
+    "host": r".\\SQLEXPRESS",
+    "database": "Northwind",
+    "user": "guest",
+    "password": "12345678",
+}
+conn_args["connection_string"] = """Provider=SQLOLEDB.1;
     User ID=%(user)s; Password=%(password)s;
     Initial Catalog=%(database)s; Data Source= %(host)s"""
 
@@ -267,9 +265,9 @@ conn_keys['connection_string'] = "Provider=%(provider)s; ... and ... more ... st
     I thought it would be handy to let others do a similar thing. so:
 
 ```python
-conn_keys['macro_getuser'] = 'database'
+conn_keys["macro_getuser"] = "database"
 
-conn_keys['connection_string'] = "...stuff...; Initial Catalog=%(database)s; ..."
+conn_keys["connection_string"] = "...stuff...; Initial Catalog=%(database)s; ..."
 ```
 
 - macro "auto_security": Build ADO security string automagically.
@@ -279,19 +277,19 @@ login security ... otherwise use SQL Server security with "user" and
 
 ```python
 if macro_name == "auto_security":
-    if not 'user' in kwargs or not bool(kwargs['user']):
-        return new_key, 'Integrated Security=SSPI'
-    return new_key, 'User ID=%(user)s; Password=%(password)s'
+    if not "user" in kwargs or not bool(kwargs["user"]):
+        return new_key, "Integrated Security=SSPI"
+    return new_key, "User ID=%(user)s; Password=%(password)s"
 
     # note that %(user) and %(password) are not substituted here,
     # they are put in place to be substituted before being sent to ADO.
 ```
 
 ```python
-conn_keys['macro_auto_security'] = ['secure']
-conn_keys['user'] = None # username here for Server Security
-conn_keys['password'] = 'xys' # ignored if "user" is blank or undefined
-conn_keys['connection_string'] = "\...stuff...; %(secure)s"
+conn_keys["macro_auto_security"] = ["secure"]
+conn_keys["user"] = None  # username here for Server Security
+conn_keys["password"] = "xys"  # ignored if "user" is blank or undefined
+conn_keys["connection_string"] = "\...stuff...; %(secure)s"
 ```
 
 \-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\--
@@ -522,7 +520,7 @@ return\_value, until after the last recordset is closed. This method can
 be called (_after_ calling nextset() until it returns `None`) to get
 those values.
 
-- .next() # The cursor can be used as an iterator, each iteration does fetchone()
+- next(crsr) # The cursor can be used as an iterator, each iteration does fetchone()
 
 - .\_\_iter\_\_()
 
@@ -567,7 +565,7 @@ parameters (as as sequence) in the correct order for the `?`s.
 
 ```python
 sql = "UPDATE cheese SET qtyonhand = ? WHERE name = ?"
-args = [0, 'MUNSTER']
+args = [0, "MUNSTER"]
 crsr.execute(sql, args)
 ```
 
@@ -580,7 +578,7 @@ correct order.
 
 ```python
 sql = "UPDATE cheese SET qtyonhand = %s WHERE name = %s"
-args = [0, 'MUNSTER']
+args = [0, "MUNSTER"]
 crsr.execute(sql, args)
 ```
 
@@ -595,7 +593,7 @@ a dozen or more parameters, it really helps.
 
 ```python
 sql = "UPDATE cheese SET qtyonhand = :qty WHERE name = :prodname"
-args = {'qty' : 0, 'prodname' : 'MUNSTER'}
+args = {"qty": 0, "prodname": "MUNSTER"}
 crsr.execute(sql, args)
 ```
 
@@ -673,7 +671,7 @@ As an extension, a Row object can also be indexed by column name:
 
 ```python
 crsr.execute("SELECT prodname, price, qtyonhand FROM cheese")
-for row in crsr:                        # note extension: using crsr as an iterator
+for row in crsr:  # note extension: using crsr as an iterator
     value = row["price"] * row["qtyonhand"]
     print("Your {:10s} is worth {:10.2f}".format(row["prodname"], value))
 ```
@@ -722,6 +720,7 @@ change several data retrieval functions:
 ```python
 import adodbapi.ado_consts as adc
 import adodbapi.apibase as api
+
 conn.variantConversions = api.variantConversions  # MAGIC: will make a copy.
 
 conn.variantConversions[(adc.adTinyInt, adc.adChar)] = myByteFunc
@@ -766,7 +765,7 @@ crsr.fetchone()
 To do this by column name, use:
 
 ```python
-crsr.conversions[crsr.columnNames['mycolumn']] = myFunc
+crsr.conversions[crsr.columnNames["mycolumn"]] = myFunc
 ```
 
 The Examples folder
@@ -820,8 +819,7 @@ Running the tests
 
 The test folder contains a set of unittest programs. Setting them up can
 be a bit complex, because you need several database servers to do a
-complete test, and each one has a different configuration. Scripts in
-this folder try to work in Python 2.7 or Python 3.5(+)
+complete test, and each one has a different configuration.
 
 - dbapi20.py
 
@@ -832,7 +830,7 @@ imported only.\]
 
 Imports the above and runs it on your local machine. You may have to
 actually install adodbapi in your Python library for it to work exactly
-right, especially on Python 3.0 to 3.2. It only works correctly against
+right. It only works correctly against
 a Microsoft SQL Server. SQLexpress will do.
 
 The settings for how to reach your SQL server are in this file. Edit as
@@ -844,25 +842,22 @@ This tests the special features and extensions of adodbapi. It is much
 more complex than the dbapi20 test. You run this program, and it imports
 `adodbapitestconfig.py`, which is where you put all of your setup information.
 
-The full operation runs up to 12 series of tests: four different
-database servers, and three date-time formats, in all combinations. If
-the database servers are distant, this can take a while.
+The full operation runs a series of tests for every combination of database server and date-time format. If the database servers are distant, this can take a while.
 
 It does some lightweight command line processing (actually the config
 does it).
 
 "\--package" tries to build a proper Python package in a temporary
 location and adds it to sys.path so it can import a test version of the
-code. It will run 2to3 when it does this, if needed.
+code.
 
-"\--all" run as many of the 12 passes as possible.
+"\--all" run as many of these combinations as possible.
 
 "\--mysql" run the MySQL tests.
 
 "\--postgres" run the PostgreSQL tests.
 
-"\--time" run all time tests. (If mx-DateTime is not installed it will
-be skipped.)
+"\--time" run all time tests.
 
 "\--verbose=n" gives lots of information.
 

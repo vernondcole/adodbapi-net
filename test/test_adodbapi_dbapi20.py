@@ -46,8 +46,12 @@ instance = r"%s\SQLEXPRESS"
 conn_kws["name"] = os.environ.get("ADODBAPI_MSSQL_DATABASE", "adotest")
 
 # blank implies Windows security
-conn_kws["user"] = os.environ.get("ADODBAPI_MSSQL_USER", "" if localdb else "adotestuser")
-conn_kws["password"] = os.environ.get("ADODBAPI_MSSQL_PASSWORD", "" if localdb else "Sq1234567")
+conn_kws["user"] = os.environ.get(
+    "ADODBAPI_MSSQL_USER", "" if localdb else "adotestuser"
+)
+conn_kws["password"] = os.environ.get(
+    "ADODBAPI_MSSQL_PASSWORD", "" if localdb else "Sq1234567"
+)
 if localdb:
     setuptestframework.makelocaldb(host, conn_kws["name"])
 # macro definition for keyword "security" using macro "auto_security"
@@ -67,7 +71,9 @@ connStr = "%(provider)s; %(security)s; Initial Catalog=%(name)s;Data Source=%(ho
 if "--odbc" in sys.argv:  # an ODBC driver, as on Linux, which has no OLE DB
     sys.argv.remove("--odbc")  # unittest would reject it
     del conn_kws["provider"], conn_kws["macro_auto_security"]
-    conn_kws["driver"] = os.environ.get("ADODBAPI_MSSQL_ODBC_DRIVER", "ODBC Driver 17 for SQL Server")
+    conn_kws["driver"] = os.environ.get(
+        "ADODBAPI_MSSQL_ODBC_DRIVER", "ODBC Driver 17 for SQL Server"
+    )
     connStr = "Driver={%(driver)s};Server=%(host)s;Database=%(name)s;TrustServerCertificate=yes;"
     if conn_kws["user"]:
         connStr += "Uid=%(user)s;Pwd=%(password)s;"
