@@ -26,7 +26,7 @@ adodbapi now comes in three lines, with separate version numbers:
 
 ## Installation
 
-* **IronPython 3.4 or higher, on Windows:**
+* **IronPython 3.4 or higher:**
 
   ```
   ipy -m pip install adodbapi-net
@@ -36,10 +36,11 @@ adodbapi now comes in three lines, with separate version numbers:
   `adodbapi` first if you have it (`ipy -m pip uninstall adodbapi`).
 
   OLE DB support comes with the IronPython builds for .NET Framework (`ipy.exe` and
-  `ipy32.exe` from the IronPython installer). On .NET 6 or later, also install the
-  `System.Data.OleDb` NuGet package.
+  `ipy32.exe` from the IronPython installer). On .NET 6 or later on Windows, also install the
+  `System.Data.OleDb` NuGet package. On Linux there is no OLE DB: use ODBC, with
+  `ADODBAPI_ODBC_ASSEMBLY` set as described for CPython below.
 
-* **CPython 3, with pythonnet (installed with it):**
+* **CPython 3.7 or higher, with pythonnet (installed with it):**
 
   ```
   pip install adodbapi-net
@@ -82,19 +83,25 @@ If you do not like the default operation of returning Numeric columns as decimal
 you can select other options by the user defined conversion feature. Try:
 
 ```python
-adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = adodbapi.apibase.cvtString
+adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = (
+    adodbapi.apibase.cvtString
+)
 ```
 
 or:
 
 ```python
-adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = adodbapi.apibase.cvtFloat
+adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = (
+    adodbapi.apibase.cvtFloat
+)
 ```
 
 or:
 
 ```python
-adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = write_your_own_conversion_function
+adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = (
+    write_your_own_conversion_function
+)
 ```
 
 ## Release notes
@@ -243,13 +250,13 @@ no more; adodbapi-ironpython 3.0 (ADO.NET, now adodbapi-net) keeps full precisio
 * **Breaking change:** variantConversion lookups are simplified: the following will raise KeyError:
 
   ```python
-  oldconverter=adodbapi.variantConversions[adodbapi.adoStringTypes]
+  oldconverter = adodbapi.variantConversions[adodbapi.adoStringTypes]
   ```
 
   Refactor as:
 
   ```python
-  oldconverter=adodbapi.variantConversions[adodbapi.adoStringTypes[0]]
+  oldconverter = adodbapi.variantConversions[adodbapi.adoStringTypes[0]]
   ```
 
 ## License
