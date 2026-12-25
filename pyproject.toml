@@ -1,29 +1,27 @@
-# Build with CPython (`python -m build`). IronPython cannot run this build: the last setuptools
-# for Python 3.4 predates pyproject.toml metadata. Its pip installs the wheel instead, so every
-# release needs the wheel as well as the sdist.
+# Build with `uv build`. IronPython cannot run this build: uv_build has no release for Python 3.4.
+# Its pip installs the wheel instead, so every release needs the wheel as well as the sdist.
 [build-system]
-requires = ["setuptools>=77.0.3"] # the first with SPDX license expressions
-build-backend = "setuptools.build_meta"
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
 
 [project]
 name = "adodbapi-net"
-dynamic = ["version"]
+# adodbapi.__version__ reads this from the installed package's metadata.
+version = "3.1"
 description = "PEP 249 DB-API over ADO.NET, using OLE DB or ODBC, for IronPython 3 and CPython (with pythonnet)."
 readme = "README.md"
 # IronPython 3 reports itself as Python 3.4. On CPython, pythonnet sets a minimum of 3.7.
 requires-python = ">=3.4"
 license = "LGPL-2.1-or-later"
 license-files = ["license.txt"]
-authors = [
-  { name = "Henrik Ekelund" },
-  { name = "Vernon Cole", email = "vernondcole@gmail.com" },
-]
+authors = [{ name = "Henrik Ekelund" }, { name = "Vernon Cole", email = "vernondcole@gmail.com" }]
 maintainers = [{ name = "Vernon Cole", email = "vernondcole@gmail.com" }]
 keywords = ["database", "ado", "odbc", "dbapi", "db-api", "Microsoft", "SQL"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: Implementation :: CPython",
@@ -33,8 +31,19 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
   "Topic :: Database",
 ]
-# IronPython has .NET built in.
-dependencies = ["pythonnet>=3.0; platform_python_implementation != 'IronPython'"]
+# IronPython has .NET built in. No marker can tell free-threaded Python apart: it needs pythonnet 3.2
+# from Python 3.14 on, so 3.14 with the GIL gets the same minimum.
+# TODO: PEP 780 (draft) adds a marker for that, which would let 3.14 with the GIL use pythonnet 3.1:
+# python_version == '3.14' and 'free_threaded::True' not in sys_abi_info
+# Not before IronPython's pip can parse it: an unknown marker makes the whole package fail to install.
+dependencies = [
+  "pythonnet>=3.0.5; platform_python_implementation != 'IronPython' and python_version < '3.14'",
+  "pythonnet>=3.2; platform_python_implementation != 'IronPython' and python_version >= '3.14'",
+  # For adodbapi.__version__: importlib.metadata is new in Python 3.8. IronPython's pip cannot install
+  # this on Linux (its scandir dependency fails to build), so there the version is unknown.
+  # 1.1.3 is the last for Python 3.4.
+  "importlib_metadata>=1.1.3; python_version < '3.8' and (platform_python_implementation != 'IronPython' or sys_platform == 'win32')",
+]
 
 [project.urls]
 Homepage = "https://github.com/vernondcole/adodbapi-net"
@@ -43,9 +52,16 @@ Homepage = "https://github.com/vernondcole/adodbapi-net"
 "adodbapi in pywin32 (CPython)" = "https://github.com/mhammond/pywin32/tree/main/adodbapi"
 "Bug Tracker (CPython)" = "https://github.com/mhammond/pywin32/issues"
 
-[tool.setuptools]
-platforms = ["Windows"]
-packages = ["adodbapi"]
+[dependency-groups]
+dev = ["ruff ==0.17.*; python_version >= '3.7'"]
 
-[tool.setuptools.dynamic]
-version = { attr = "adodbapi.adodbapi.__version__" }
+[tool.uv]
+# Skip releases that are too new to have been vetted.
+exclude-newer = "1 week"
+# uv never runs on IronPython, and no pythonnet supports the older versions in requires-python.
+environments = ["python_version >= '3.7'"]
+
+[tool.uv.build-backend]
+module-name = "adodbapi"
+module-root = ""
+source-include = ["quick_reference.md", "examples/**", "test/*.py", "test/*.bat"]

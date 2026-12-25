@@ -63,7 +63,9 @@ class _ThreadName:
         with self._lock:
             ident = threading.get_ident()
             if ident not in self._names:
-                self._names[ident] = "".join([random.choice(_alphabet) for x in range(9)])
+                self._names[ident] = "".join([
+                    random.choice(_alphabet) for x in range(9)
+                ])
             return self._names[ident]
 
     def __str__(self):
@@ -92,7 +94,10 @@ import adodbapi  # will (hopefully) be imported using the "pth" discovered above
 from adodbapi import is64bit
 
 node = platform.node()
-print("node=%r, is64bit.os()=%r, is64bit.Python()=%r" % (node, is64bit.os(), is64bit.Python()))
+print(
+    "node=%r, is64bit.os()=%r, is64bit.Python()=%r"
+    % (node, is64bit.os(), is64bit.Python())
+)
 # show versions
 print(adodbapi.version)
 print(version)
@@ -107,7 +112,6 @@ for a in sys.argv:
             pass
         adodbapi.adodbapi.verbose = arg
         verbose = arg
-
 
 
 def cpu_count() -> int:

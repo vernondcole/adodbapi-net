@@ -389,7 +389,7 @@ adoRemainingTypes = (
 
 
 # this class is a trick to determine whether a type is a member of a related group of types. see PEP notes
-class DBAPITypeObject(object):
+class DBAPITypeObject:
     def __init__(self, valuesTuple):
         self.values = frozenset(valuesTuple)
 
@@ -488,7 +488,12 @@ def _datetimeoffset_to_python(dto):
     d = dto.DateTime
     offset = datetime.timedelta(minutes=int(round(dto.Offset.TotalMinutes)))
     return datetime.datetime(
-        d.Year, d.Month, d.Day, d.Hour, d.Minute, d.Second,
+        d.Year,
+        d.Month,
+        d.Day,
+        d.Hour,
+        d.Minute,
+        d.Second,
         int(d.Ticks % 10000000) // 10,
         datetime.timezone(offset),
     )
@@ -641,19 +646,17 @@ class MultiMap(dict):  # builds a dictionary from {(sequence,of,keys) : function
 # this is the dictionary of default conversion functions, built by the class above.
 # this becomes a class attribute for the Connection, and that attribute is used
 # to build the list of column conversion functions for the Cursor
-variantConversions = MultiMap(
-    {
-        adoDateTimeTypes: variantConvertDate,
-        adoApproximateNumericTypes: cvtFloat,
-        adoExactNumericTypes: cvtDecimal,  # use to force decimal rather than unicode
-        adoLongTypes: cvtLong,
-        adoIntegerTypes: cvtInt,
-        adoRowIdTypes: cvtInt,
-        adoStringTypes: identity,
-        adoBinaryTypes: cvtBuffer,
-        adoRemainingTypes: cvtUnusual,
-    }
-)
+variantConversions = MultiMap({
+    adoDateTimeTypes: variantConvertDate,
+    adoApproximateNumericTypes: cvtFloat,
+    adoExactNumericTypes: cvtDecimal,  # use to force decimal rather than unicode
+    adoLongTypes: cvtLong,
+    adoIntegerTypes: cvtInt,
+    adoRowIdTypes: cvtInt,
+    adoStringTypes: identity,
+    adoBinaryTypes: cvtBuffer,
+    adoRemainingTypes: cvtUnusual,
+})
 # adoRemainingTypes also lists adGUID; set it separately, since dict order is not guaranteed in IronPython
 variantConversions[adc.adGUID] = cvtGuid
 
@@ -675,7 +678,8 @@ class SQLrow(object):  # a single database row
             raise AttributeError('Unknown column name "{}"'.format(name))
 
     def _getValue(self, key):  # key must be an integer
-        v = self.rows.ado_results[key, self.index]  # retrieve from two-dimensional array
+        # retrieve from two-dimensional array
+        v = self.rows.ado_results[key, self.index]
         if self.rows.converters is NotImplemented:
             return v
         return convert_to_python(v, self.rows.converters[key])
@@ -694,9 +698,8 @@ class SQLrow(object):  # a single database row
             vl = [self._getValue(i) for i in range(*indices)]
             return tuple(vl)
         try:
-            return self._getValue(
-                self.rows.columnNames[key.lower()]
-            )  # extension row[columnName] designation
+            # extension row[columnName] designation
+            return self._getValue(self.rows.columnNames[key.lower()])
         except (KeyError, TypeError):
             er, st, tr = sys.exc_info()
             raise er(
@@ -789,9 +792,8 @@ def changeNamedToQmark(
 ):  # convert from 'named' paramstyle to ADO required '?'mark parameters
     outOp = ""
     outparms = []
-    chunks = op.split(
-        "'"
-    )  # quote all literals -- odd numbered list results are literals.
+    # quote all literals -- odd numbered list results are literals.
+    chunks = op.split("'")
     inQuotes = False
     for chunk in chunks:
         if inQuotes:  # this is inside a quote
@@ -831,15 +833,13 @@ def changeFormatToQmark(
 ):  # convert from 'format' paramstyle to ADO required '?'mark parameters
     outOp = ""
     outparams = []
-    chunks = op.split(
-        "'"
-    )  # quote all literals -- odd numbered list results are literals.
+    # quote all literals -- odd numbered list results are literals.
+    chunks = op.split("'")
     inQuotes = False
     for chunk in chunks:
         if inQuotes:
-            if (
-                outOp != "" and chunk == ""
-            ):  # he used a double apostrophe to quote one apostrophe
+            if outOp != "" and chunk == "":
+                # he used a double apostrophe to quote one apostrophe
                 outOp = outOp[:-1]  # so take one away
             else:
                 outOp += "'" + chunk + "'"  # else pass the quoted string as is.
