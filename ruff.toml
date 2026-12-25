@@ -1,0 +1,38 @@
+# The oldest target Ruff supports. IronPython 3.4 must still be supported manually.
+target-version = "py37"
+src = [".", "test", "examples"]
+
+[format]
+docstring-code-format = true
+preview = true # Until hug-parenthesis is part of non-preview formatting
+
+[lint]
+extend-ignore = [
+  # IronPython has no `from __future__ import annotations`
+  "FA", # flake8-future-annotations
+  # Unquoted `X | Y` fails type-checking for Python 3.9, even where annotations aren't evaluated
+  "UP037", # quoted-annotation
+  # Preserving exact existing behaviour with overly broad exceptions
+  "BLE001",
+  # TODO: Consider passing exception around to ensure methods are only ever used within exception handlers
+  "PLE0704", # misplaced-bare-raise
+  # TODO: Fix in a dedicated PR
+  "E722", # bare-except
+  # TODO: Consider logging, or doing something with, the currently silenced exception
+  "S110", # try-except-pass
+]
+
+[lint.per-file-ignores]
+# S101 only applies to test suites.
+"!test/**" = ["S101"]
+"test/*" = [
+  # Tests hack their module paths
+  "E402",
+  # Many `try`-`except`-`pass` in cleanup
+  "S110",
+]
+# TODO: Many unused variables that point at possibly incomplete tests. Let's fix
+"test/*dbapi*.py" = ["F841"]
+
+[lint.isort]
+combine-as-imports = true

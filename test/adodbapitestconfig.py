@@ -25,7 +25,7 @@ print("\nPython", sys.version)
 
 if "--help" in sys.argv:
     print(
-        """Valid command-line switches are:
+        r"""Valid command-line switches are:
     --package - create a temporary test package
     --all - run all possible tests
     --time - do time format test
@@ -46,7 +46,7 @@ if "--help" in sys.argv:
     ADODBAPI_PG_HOST, _PORT, _DATABASE, _USER, _PASSWORD, _DRIVER
     """
     )
-    exit()
+    sys.exit()
 
 # create a random name for temporary table names
 _alphabet = "PYFGCRLAOEUIDHTNSQJKXBMWVZ"  # why, yes, I (vernondcole) do happen to use a dvorak keyboard
@@ -63,7 +63,9 @@ class _ThreadName:
         with self._lock:
             ident = threading.get_ident()
             if ident not in self._names:
-                self._names[ident] = "".join([random.choice(_alphabet) for x in range(9)])
+                self._names[ident] = "".join([
+                    random.choice(_alphabet) for x in range(9)
+                ])
             return self._names[ident]
 
     def __str__(self):
@@ -92,7 +94,9 @@ import adodbapi  # will (hopefully) be imported using the "pth" discovered above
 from adodbapi import is64bit
 
 node = platform.node()
-print("node=%r, is64bit.os()=%r, is64bit.Python()=%r" % (node, is64bit.os(), is64bit.Python()))
+print(
+    f"node={node!r}, is64bit.os()={is64bit.os()!r}, is64bit.Python()={is64bit.Python()!r}"
+)
 # show versions
 print(adodbapi.version)
 print(version)
@@ -107,7 +111,6 @@ for a in sys.argv:
             pass
         adodbapi.adodbapi.verbose = arg
         verbose = arg
-
 
 
 def cpu_count() -> int:
