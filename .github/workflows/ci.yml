@@ -1,5 +1,5 @@
-# CI: the adodbapi tests on IronPython 3.4 (64-bit ipy.exe and 32-bit ipy32.exe) and, on the
-# pythonnet branch, CPython + pythonnet (64- and 32-bit) against all four database engines: Microsoft SQL Server, PostgreSQL, MariaDB and Access (ACE/Jet).
+# CI: the adodbapi tests on Windows and Linux, on IronPython 3.4 and the oldest and newest CPython
+# that pythonnet supports (free-threaded too), against Microsoft SQL Server, PostgreSQL, MariaDB and, on Windows, Access (ACE/Jet).
 # Every server and driver is installed on the runner; adapted from pywin32's
 # .github/workflows/adodbapi_test.yaml.
 #
@@ -53,34 +53,23 @@ env:
 
 jobs:
   test:
-    name: All engines, ${{ matrix.interpreter }} ${{ matrix.bits }}-bit
+    name: Windows, ${{ matrix.python == 'ironpython' && 'IronPython 3.4' || format('CPython {0} + {1} pythonnet', matrix.python, matrix.resolution == 'highest' && 'newest' || 'oldest') }}, ${{ matrix.bits }}-bit
     runs-on: windows-2022
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - interpreter: IronPython 3.4
-            bits: 64
-            py: ipy.exe
-            odbc-platform: 64-bit
-          - interpreter: IronPython 3.4
-            bits: 32
-            py: ipy32.exe
-            odbc-platform: 32-bit
-          # EXPERIMENT (pythonnet branch): pythonnet on .NET Framework, its default on Windows
-          - interpreter: CPython 3.14 + pythonnet
-            cpython: "3.14"
-            bits: 64
-            architecture: x64
-            py: python
-            odbc-platform: 64-bit
-          - interpreter: CPython 3.14 + pythonnet
-            cpython: "3.14"
-            bits: 32
-            architecture: x86
-            py: python
-            odbc-platform: 32-bit
+        # The oldest and newest supported CPython, with and without the GIL. pythonnet cannot run
+        # on 3.13t. CPython runs pythonnet on .NET Framework, its default on Windows.
+        python: [ironpython, "3.7", "3.14t", "3.15", "3.15t"]
+        bits: [64, 32]
+        # Newest and oldest pythonnet that pyproject.toml allows.
+        resolution: [highest, lowest-direct]
+        exclude:
+          - { python: ironpython, resolution: lowest-direct } # does not use pythonnet
+          - { python: "3.7", resolution: lowest-direct } # its newest pythonnet is also the oldest allowed
+    env:
+      PY: ${{ matrix.python != 'ironpython' && 'python' || matrix.bits == 32 && 'ipy32.exe' || 'ipy.exe' }}
     defaults:
       run:
         shell: pwsh
@@ -89,7 +78,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install IronPython 3.4.2
-        if: ${{ !matrix.cpython }}
+        if: matrix.python == 'ironpython'
         run: |
           $msi = Join-Path $env:RUNNER_TEMP "IronPython.msi"
           Invoke-WebRequest $env:IRONPYTHON_MSI_URL -OutFile $msi
@@ -100,8 +89,9 @@ jobs:
           "C:\Program Files\IronPython 3.4" >> $env:GITHUB_PATH
 
       - name: Show IronPython
-        if: ${{ !matrix.cpython }}
-        run: ${{ matrix.py }} -c "import sys; print(sys.version); print(sys.implementation.name)"
+        if: matrix.python == 'ironpython'
+        run: |
+          & $env:PY -c "import sys; print(sys.version); print(sys.implementation.name)"
 
       # ---------- Database servers ----------
       # SQL Server fails to start on disks reporting a physical sector size over 4 KB, which
@@ -168,9 +158,9 @@ jobs:
       - name: Install ${{ matrix.bits }}-bit drivers Chocolatey lacks
         run: python .github/workflows/install-adodbapi-drivers.py ${{ matrix.bits }}
 
-      - name: Find installed ${{ matrix.odbc-platform }} ODBC driver names
+      - name: Find installed ${{ matrix.bits }}-bit ODBC driver names
         run: |
-          $drivers = Get-OdbcDriver -Platform ${{ matrix.odbc-platform }}
+          $drivers = Get-OdbcDriver -Platform ${{ matrix.bits }}-bit
           $drivers | Sort-Object Name | Format-Table Name, Platform -AutoSize
           $mysql = ($drivers | Where-Object Name -like "MariaDB ODBC * Driver" | Select-Object -First 1).Name
           $pg = ($drivers | Where-Object Name -like "PostgreSQL Unicode*" | Select-Object -First 1).Name
@@ -184,16 +174,25 @@ jobs:
           "Using MariaDB driver: $mysql; PostgreSQL driver: $pg; SQL Server ODBC driver: $mssql"
 
       # After the driver installer above, which runs on the runner's own Python.
+      # uv has no Python 3.7 to download, but uses the one it finds on PATH.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: matrix.cpython
+        if: matrix.python == '3.7'
         with:
-          python-version: ${{ matrix.cpython }}
-          architecture: ${{ matrix.architecture }}
+          python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.bits == 32 && 'x86' || 'x64' }}
 
-      - name: Install pythonnet
-        if: matrix.cpython
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.python != 'ironpython'
+        with:
+          python-version: ${{ matrix.python }}
+          python-arch: ${{ matrix.bits == 32 && 'x86' || 'x86_64' }}
+          activate-environment: true
+
+      # Not adodbapi-net itself on 3.7, because uv_build needs Python 3.8. The tests import it from the repository.
+      - name: Install adodbapi-net and pythonnet
+        if: matrix.python != 'ironpython'
         run: |
-          python -m pip install --disable-pip-version-check "pythonnet==3.2.1"
+          uv sync --resolution ${{ matrix.resolution }} ${{ matrix.python == '3.7' && '--no-install-project' || '' }}
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -c "import sys, struct, clr, System; print(sys.version, struct.calcsize('P') * 8, 'bit'); print(System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription)"
 
@@ -219,22 +218,26 @@ jobs:
       # ---------- Tests ----------
       - name: adodbapi unit tests, all engines
         working-directory: test
-        run: ${{ matrix.py }} adodbapitest.py --all --strict
+        run: |
+          & $env:PY adodbapitest.py --all --strict
 
       - name: adodbapi unit tests, Access and SQL Server through ODBC drivers
         if: ${{ !cancelled() && steps.servers_ready.outcome == 'success' }}
         working-directory: test
-        run: ${{ matrix.py }} adodbapitest.py --all --odbc --strict
+        run: |
+          & $env:PY adodbapitest.py --all --odbc --strict
 
       - name: adodbapi unit tests from a temporary package copy (Access only)
         if: ${{ !cancelled() && steps.servers_ready.outcome == 'success' }}
         working-directory: test
-        run: ${{ matrix.py }} adodbapitest.py --package --nomssql --strict
+        run: |
+          & $env:PY adodbapitest.py --package --nomssql --strict
 
       - name: DB-API 2.0 compliance tests (SQL Server)
         if: ${{ !cancelled() && steps.servers_ready.outcome == 'success' }}
         working-directory: test
-        run: ${{ matrix.py }} test_adodbapi_dbapi20.py
+        run: |
+          & $env:PY test_adodbapi_dbapi20.py
 
       # ---------- Parallel Tests ----------
       # The tests above use a single thread, which can't find thread-safety issues.
@@ -242,40 +245,42 @@ jobs:
       - name: adodbapi unit tests in parallel threads, all engines
         working-directory: test
         # Not pytest-run-parallel: it calls setUp once for all threads, which would then share its connection.
-        run: ${{ matrix.py }} adodbapitest.py --all --strict --threads
+        run: |
+          & $env:PY adodbapitest.py --all --strict --threads
 
+      # pytest-run-parallel needs Python 3.8.
       - name: Install pytest-run-parallel
-        if: matrix.cpython
-        run: "python -m pip install --only-binary=:all: pytest-run-parallel"
+        if: matrix.python != 'ironpython' && matrix.python != '3.7'
+        run: "uv pip install --only-binary=:all: pytest-run-parallel"
 
       - name: DB-API 2.0 compliance tests in parallel threads (SQL Server)
-        if: matrix.cpython
+        if: matrix.python != 'ironpython' && matrix.python != '3.7'
         working-directory: test
         # No --iterations: the tables are only dropped once every thread is done.
         run: python -m pytest test_adodbapi_dbapi20.py --parallel-threads=auto
 
-  # EXPERIMENT (pythonnet branch): adodbapi on Linux and .NET 8, from CPython through
-  # pythonnet (CoreCLR) and from IronPython's net6.0 build. Linux has no OLE DB and no Access,
-  # so this tests SQL Server, MariaDB and PostgreSQL through unixODBC and each engine's
-  # Linux ODBC driver.
+  # adodbapi on Linux and .NET (Core), from CPython through pythonnet (CoreCLR) and from
+  # IronPython's net6.0 build. Linux has no OLE DB and no Access, so this tests SQL Server,
+  # MariaDB and PostgreSQL through unixODBC and each engine's Linux ODBC driver.
   linux:
-    name: Linux, ${{ matrix.interpreter }}, ODBC
-    runs-on: ubuntu-24.04
+    name: Linux, ${{ matrix.python == 'ironpython' && 'IronPython 3.4' || format('CPython {0} + {1} pythonnet', matrix.python, matrix.resolution == 'highest' && 'newest' || 'oldest') }}, ODBC
+    # setup-python has no Python 3.7 for Ubuntu 24.04.
+    runs-on: ${{ matrix.python == '3.7' && 'ubuntu-22.04' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - interpreter: CPython 3.14 + pythonnet
-            cpython: "3.14"
-          - interpreter: IronPython 3.4.2
-            ironpython: true
+        python: [ironpython, "3.7", "3.14t", "3.15", "3.15t"]
+        # Newest and oldest pythonnet that pyproject.toml allows.
+        resolution: [highest, lowest-direct]
+        exclude:
+          - { python: ironpython, resolution: lowest-direct } # does not use pythonnet
+          - { python: "3.7", resolution: lowest-direct } # its newest pythonnet is also the oldest allowed
     env:
       ADODBAPI_MYSQL_USER: adotest
       ADODBAPI_MYSQL_PASSWORD: "12345678"
       MSSQL_SA_PASSWORD: Sa-Passw0rd-ci # throwaway, for the container below
       PYTHONNET_RUNTIME: coreclr
-      PYTHONNET_VERSION: "3.2.1"
       ODBC_NUPKG_URL: https://www.nuget.org/api/v2/package/System.Data.Odbc/8.0.1
       ODBC_NUPKG_SHA256: 2e6aa8912cbd0f54830c589ecec38aca14f8eef1f001b46a557ebc025a7fbb09
       IRONPYTHON_ZIP_URL: https://github.com/IronLanguages/ironpython3/releases/download/v3.4.2/IronPython.3.4.2.zip
@@ -319,16 +324,24 @@ jobs:
       - name: Show the .NET runtimes on the runner
         run: dotnet --list-runtimes
 
+      # uv has no Python 3.7 to download, but uses the one it finds on PATH.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: matrix.cpython
+        if: matrix.python == '3.7'
         with:
-          python-version: ${{ matrix.cpython }}
+          python-version: ${{ matrix.python }}
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.python != 'ironpython'
+        with:
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+
+      # Not adodbapi-net itself on 3.7, because uv_build needs Python 3.8. The tests import it from the repository.
       # pythonnet reads PYTHONNET_CORECLR_RUNTIME_CONFIG; roll forward to whatever .NET is newest.
-      - name: Install pythonnet and point it at .NET (CoreCLR)
-        if: matrix.cpython
+      - name: Install adodbapi-net and pythonnet, and point it at .NET (CoreCLR)
+        if: matrix.python != 'ironpython'
         run: |
-          python -m pip install --disable-pip-version-check "pythonnet==$PYTHONNET_VERSION"
+          uv sync --resolution ${{ matrix.resolution }} ${{ matrix.python == '3.7' && '--no-install-project' || '' }}
           cfg="$RUNNER_TEMP/pythonnet.runtimeconfig.json"
           cat > "$cfg" <<'EOF'
           {"runtimeOptions": {"tfm": "net8.0", "rollForward": "LatestMajor",
@@ -340,7 +353,7 @@ jobs:
       # The release zip's net6.0 build (the .deb runs on Mono instead). It targets .NET 6,
       # which the runner lacks, so let it roll forward to the newest major version.
       - name: Install IronPython 3.4.2 (net6.0 build, on .NET 8)
-        if: matrix.ironpython
+        if: matrix.python == 'ironpython'
         run: |
           cd "$RUNNER_TEMP"
           curl -sSfL -o ironpython.zip "$IRONPYTHON_ZIP_URL"
@@ -373,7 +386,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q unixodbc odbc-postgresql odbc-mariadb
           if ! odbcinst -q -d | grep -q "for SQL Server"; then
-            curl -sSfL -o "$RUNNER_TEMP/ms.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+            curl -sSfL -o "$RUNNER_TEMP/ms.deb" https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/packages-microsoft-prod.deb
             sudo dpkg -i "$RUNNER_TEMP/ms.deb"
             sudo apt-get update -q
             sudo ACCEPT_EULA=Y apt-get install -y -q msodbcsql18
@@ -418,32 +431,22 @@ jobs:
 
   build:
     name: Build sdist and wheel
-    needs: test
-    runs-on: windows-2022
-    defaults:
-      run:
-        shell: pwsh
+    needs: [test, linux]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Build the sdist and the wheel
-        run: |
-          python -m pip install --disable-pip-version-check build
-          python -m build
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-ChildItem dist
+      - run: uv build
 
       - name: On a version tag, check that it matches the package version
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          $version = "${{ github.ref_name }}".Substring(1)
-          if (-not (Test-Path "dist/adodbapi_net-$version.tar.gz")) { throw "Tag ${{ github.ref_name }} does not match the built version: $((Get-ChildItem dist).Name)" }
-          "Tag ${{ github.ref_name }} matches version $version"
-
-      - name: twine check
-        run: |
-          python -m pip install --disable-pip-version-check twine
-          python -m twine check --strict dist/*
+          version="$(uv version --short)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version in pyproject.toml: $version"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

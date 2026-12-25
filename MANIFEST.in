@@ -1,4 +1,0 @@
-include README.md license.txt quick_reference.md
-recursive-include examples *
-recursive-include test *.py *.bat *.txt
-global-exclude *.py[cod]
