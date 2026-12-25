@@ -46,8 +46,12 @@ instance = r"%s\SQLEXPRESS"
 conn_kws["name"] = os.environ.get("ADODBAPI_MSSQL_DATABASE", "adotest")
 
 # blank implies Windows security
-conn_kws["user"] = os.environ.get("ADODBAPI_MSSQL_USER", "" if localdb else "adotestuser")
-conn_kws["password"] = os.environ.get("ADODBAPI_MSSQL_PASSWORD", "" if localdb else "Sq1234567")
+conn_kws["user"] = os.environ.get(
+    "ADODBAPI_MSSQL_USER", "" if localdb else "adotestuser"
+)
+conn_kws["password"] = os.environ.get(
+    "ADODBAPI_MSSQL_PASSWORD", "" if localdb else "Sq1234567"
+)
 if localdb:
     setuptestframework.makelocaldb(host, conn_kws["name"])
 # macro definition for keyword "security" using macro "auto_security"
@@ -67,7 +71,9 @@ connStr = "%(provider)s; %(security)s; Initial Catalog=%(name)s;Data Source=%(ho
 if "--odbc" in sys.argv:  # an ODBC driver, as on Linux, which has no OLE DB
     sys.argv.remove("--odbc")  # unittest would reject it
     del conn_kws["provider"], conn_kws["macro_auto_security"]
-    conn_kws["driver"] = os.environ.get("ADODBAPI_MSSQL_ODBC_DRIVER", "ODBC Driver 17 for SQL Server")
+    conn_kws["driver"] = os.environ.get(
+        "ADODBAPI_MSSQL_ODBC_DRIVER", "ODBC Driver 17 for SQL Server"
+    )
     connStr = "Driver={%(driver)s};Server=%(host)s;Database=%(name)s;TrustServerCertificate=yes;"
     if conn_kws["user"]:
         connStr += "Uid=%(user)s;Pwd=%(password)s;"
@@ -101,17 +107,17 @@ class test_adodbapi(dbapi20.DatabaseAPI20Test):
     # pytest-run-parallel runs the same test in several threads at once, between a single setUp and tearDown.
     # Each thread needs its own tables, so these can't be constants like in the base class.
     @property
-    def table_prefix(self):
+    def table_prefix(self):  # type: ignore[override]
         prefix = f"dbapi20test_{threading.get_ident()}_"
         self._used_prefixes.add(prefix)
         return prefix
 
     @property
-    def ddl1(self):
+    def ddl1(self):  # type: ignore[override]
         return f"create table {self.table_prefix}booze (name varchar(20))"
 
     @property
-    def ddl2(self):
+    def ddl2(self):  # type: ignore[override]
         return f"create table {self.table_prefix}barflys (name varchar(20), drink varchar(30))"
 
     def getTestMethodName(self):
@@ -196,6 +202,8 @@ class test_adodbapi(dbapi20.DatabaseAPI20Test):
 
             cur.callproc(f"{self.table_prefix}deleteme")
             numberofrows = cur.fetchone()
+            if not isinstance(numberofrows, adodbapi.apibase.SQLrow):
+                self.fail("fetchone returned no row")
             self.assertEqual(numberofrows[0], 6)
             self.assertTrue(cur.nextset())
             names = cur.fetchall()

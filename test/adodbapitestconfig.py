@@ -25,7 +25,7 @@ print("\nPython", sys.version)
 
 if "--help" in sys.argv:
     print(
-        """Valid command-line switches are:
+        r"""Valid command-line switches are:
     --package - create a temporary test package
     --all - run all possible tests
     --time - do time format test
@@ -46,7 +46,7 @@ if "--help" in sys.argv:
     ADODBAPI_PG_HOST, _PORT, _DATABASE, _USER, _PASSWORD, _DRIVER
     """
     )
-    exit()
+    sys.exit()
 
 # create a random name for temporary table names
 _alphabet = "PYFGCRLAOEUIDHTNSQJKXBMWVZ"  # why, yes, I (vernondcole) do happen to use a dvorak keyboard
@@ -55,7 +55,7 @@ _alphabet = "PYFGCRLAOEUIDHTNSQJKXBMWVZ"  # why, yes, I (vernondcole) do happen 
 class _ThreadName:
     # Not a threading.local: in IronPython 3.4 every thread saw the first thread's name.
     def __init__(self):
-        self._names = {}
+        self._names: "dict[int, str]" = {}
         self._lock = threading.Lock()
 
     @property
@@ -63,7 +63,9 @@ class _ThreadName:
         with self._lock:
             ident = threading.get_ident()
             if ident not in self._names:
-                self._names[ident] = "".join([random.choice(_alphabet) for x in range(9)])
+                self._names[ident] = "".join([
+                    random.choice(_alphabet) for x in range(9)
+                ])
             return self._names[ident]
 
     def __str__(self):
@@ -92,7 +94,9 @@ import adodbapi  # will (hopefully) be imported using the "pth" discovered above
 from adodbapi import is64bit
 
 node = platform.node()
-print("node=%r, is64bit.os()=%r, is64bit.Python()=%r" % (node, is64bit.os(), is64bit.Python()))
+print(
+    f"node={node!r}, is64bit.os()={is64bit.os()!r}, is64bit.Python()={is64bit.Python()!r}"
+)
 # show versions
 print(adodbapi.version)
 print(version)
@@ -102,12 +106,11 @@ for a in sys.argv:
     if a.startswith("--verbose"):
         arg = True
         try:
-            arg = int(a.split("=")[1])
+            arg = bool(int(a.split("=")[1]))
         except IndexError:
             pass
         adodbapi.adodbapi.verbose = arg
         verbose = arg
-
 
 
 def cpu_count() -> int:
@@ -116,7 +119,7 @@ def cpu_count() -> int:
         return os.cpu_count() or 1
     import System
 
-    return System.Environment.ProcessorCount
+    return int(System.Environment.ProcessorCount)
 
 
 threads = 1
@@ -152,19 +155,19 @@ SQL_HOST_NODE = env("MSSQL_HOST", r"(localdb)\MSSQLLocalDB")
 LOCALDB = SQL_HOST_NODE.lower().startswith("(localdb)")
 
 
-def localdb_installed():
+def localdb_installed() -> bool:
     """Is SQL Server LocalDB installed on this computer?"""
-    try:
-        import winreg
+    if sys.platform != "win32":
+        return False
 
-        key = winreg.OpenKey(
+    import winreg
+
+    try:
+        with winreg.OpenKey(
             winreg.HKEY_LOCAL_MACHINE,
             r"SOFTWARE\Microsoft\Microsoft SQL Server Local DB\Installed Versions",
-        )
-        try:
+        ) as key:
             return winreg.QueryInfoKey(key)[0] > 0
-        finally:
-            winreg.CloseKey(key)
     except Exception:
         return False
 
@@ -192,7 +195,7 @@ if doAccessTest:
         c["provider"] = access_provider
 
     # ;Mode=ReadWrite;Persist Security Info=False;Jet OLEDB:Bypass UserInfo Validation=True"
-    connStrAccess = "Provider=%(provider)s;Data Source=%(mdb)s"
+    connStr = "Provider=%(provider)s;Data Source=%(mdb)s"
     if "--odbc" in sys.argv:
         # ExtendedAnsiSQL=1 lets the ODBC driver accept SQL-92 DDL, as OLE DB does
         c.pop("macro_is64bit", None)
@@ -202,10 +205,10 @@ if doAccessTest:
             "Microsoft Access Driver (*.mdb, *.accdb)",  # 64 bit driver (ACE)
             "Microsoft Access Driver (*.mdb)",  # 32 bit driver (Jet)
         ]
-        connStrAccess = "Driver={%(driver)s};Dbq=%(mdb)s;ExtendedAnsiSQL=1"
+        connStr = "Driver={%(driver)s};Dbq=%(mdb)s;ExtendedAnsiSQL=1"
     print("    ...Testing ACCESS connection to {} file...".format(c["mdb"]))
     doAccessTest, connStrAccess, dbAccessconnect = tryconnection.try_connection(
-        verbose, connStrAccess, 10, **c
+        verbose, connStr, 10, **c
     )
 
 if doSqlServerTest:

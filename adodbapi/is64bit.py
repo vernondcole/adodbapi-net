@@ -1,7 +1,5 @@
 """is64bit.Python() --> boolean value of detected Python word size. is64bit.os() --> os build version"""
 
-import sys
-
 
 def Python():
     import System  # IronPython
@@ -21,15 +19,14 @@ def os():
         if "PROCESSOR_ARCHITEW6432" in os.environ:
             return True  # 32 bit program running on 64 bit Windows
         try:
-            return os.environ["PROCESSOR_ARCHITECTURE"].endswith(
-                "64"
-            )  # 64 bit Windows 64 bit program
+            # 64 bit Windows 64 bit program
+            return os.environ["PROCESSOR_ARCHITECTURE"].endswith("64")
         except (IndexError, KeyError):
             pass  # not Windows
         try:
             return "64" in platform.architecture()[0]  # this often works in Linux
         except:
-            return False  # is an older version of Python, assume also an older os (best we can guess)
+            return False  # best we can guess
 
 
 if __name__ == "__main__":
