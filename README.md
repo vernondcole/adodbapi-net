@@ -19,16 +19,16 @@ same `Provider=...` connection strings as ADO, or an **ODBC** driver (`Driver=..
 adodbapi now comes in three lines, with separate version numbers:
 
 | Package | Versions | For |
-|---|---|---|
+| --- | --- | --- |
 | `adodbapi` | 2.6.x | IronPython 3, using ADO through COM |
 | pywin32 | 2.7 and up | CPython on Windows: adodbapi is included in pywin32, using ADO through COM |
 | `adodbapi-net` (this page) | 3.x | IronPython 3, and CPython with pythonnet, using ADO.NET with OLE DB or ODBC |
 
 ## Installation
 
-* **IronPython 3.4 or higher, on Windows:**
+* **IronPython 3.4 or higher:**
 
-  ```
+  ```shell
   ipy -m pip install adodbapi-net
   ```
 
@@ -36,12 +36,13 @@ adodbapi now comes in three lines, with separate version numbers:
   `adodbapi` first if you have it (`ipy -m pip uninstall adodbapi`).
 
   OLE DB support comes with the IronPython builds for .NET Framework (`ipy.exe` and
-  `ipy32.exe` from the IronPython installer). On .NET 6 or later, also install the
-  `System.Data.OleDb` NuGet package.
+  `ipy32.exe` from the IronPython installer). On .NET 6 or later on Windows, also install the
+  `System.Data.OleDb` NuGet package. On Linux there is no OLE DB: use ODBC, with
+  `ADODBAPI_ODBC_ASSEMBLY` set as described for CPython below.
 
-* **CPython 3, with pythonnet (installed with it):**
+* **CPython 3.8 or higher, with pythonnet (installed with it):**
 
-  ```
+  ```shell
   pip install adodbapi-net
   ```
 

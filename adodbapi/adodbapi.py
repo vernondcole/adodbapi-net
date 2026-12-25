@@ -142,8 +142,10 @@ def _import_provider(kind, env_var):
         try:
             if hasattr(clr, "AddReferenceToFileAndPath"):  # IronPython
                 clr.AddReferenceToFileAndPath(path)
-            else:  # pythonnet loads an assembly from a file path
-                clr.AddReference(path)
+            else:  # pythonnet: before 3.1, clr.AddReference takes a full path for an assembly name
+                from System.Reflection import Assembly
+
+                Assembly.LoadFrom(path)
         except Exception as e:
             warnings.warn("%s: could not load %s: %s" % (env_var, path, e))
         classes = try_import()
