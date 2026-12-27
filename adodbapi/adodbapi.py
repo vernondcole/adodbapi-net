@@ -33,9 +33,6 @@ Result sets are read completely when a query executes, as ADO's client-side curs
 so rowcount is exact, several cursors can be open on one connection, and nextset() works.
 """
 
-__version__ = "3.1"
-version = "adodbapi v" + __version__
-
 import atexit
 import collections
 import copy
@@ -48,6 +45,24 @@ import sys
 import weakref
 
 from . import ado_consts as adc, apibase as api, process_connect_string
+
+
+def _installed_version():
+    """The installed package's version, from its metadata ("0+unknown" if there is none to read)."""
+    try:
+        try:
+            from importlib.metadata import version
+        except ImportError:  # new in Python 3.8
+            from importlib_metadata import version
+        return version("adodbapi-net")
+    # Not installed (a source checkout), or no backport. PackageNotFoundError is an ImportError, except
+    # in importlib_metadata 1.1.3 (the last for Python 3.4), where it is a FileNotFoundError by mistake.
+    except (ImportError, FileNotFoundError):
+        return "0+unknown"
+
+
+__version__ = _installed_version()
+version = "adodbapi v" + __version__
 
 try:
     verbose = int(os.environ["ADODBAPI_VERBOSE"])
