@@ -83,19 +83,25 @@ If you do not like the default operation of returning Numeric columns as decimal
 you can select other options by the user defined conversion feature. Try:
 
 ```python
-adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = adodbapi.apibase.cvtString
+adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = (
+    adodbapi.apibase.cvtString
+)
 ```
 
 or:
 
 ```python
-adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = adodbapi.apibase.cvtFloat
+adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = (
+    adodbapi.apibase.cvtFloat
+)
 ```
 
 or:
 
 ```python
-adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = write_your_own_conversion_function
+adodbapi.apibase.variantConversions[adodbapi.ado_consts.adNumeric] = (
+    write_your_own_conversion_function
+)
 ```
 
 ## Release notes
@@ -244,13 +250,13 @@ no more; adodbapi-ironpython 3.0 (ADO.NET, now adodbapi-net) keeps full precisio
 * **Breaking change:** variantConversion lookups are simplified: the following will raise KeyError:
 
   ```python
-  oldconverter=adodbapi.variantConversions[adodbapi.adoStringTypes]
+  oldconverter = adodbapi.variantConversions[adodbapi.adoStringTypes]
   ```
 
   Refactor as:
 
   ```python
-  oldconverter=adodbapi.variantConversions[adodbapi.adoStringTypes[0]]
+  oldconverter = adodbapi.variantConversions[adodbapi.adoStringTypes[0]]
   ```
 
 ## License
