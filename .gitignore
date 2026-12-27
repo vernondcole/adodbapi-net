@@ -3,5 +3,7 @@ __pycache__/
 build/
 dist/
 *.egg-info/
-MANIFEST
 .idea/
+# This is a library: users get whatever pythonnet their own installer picks, not a locked one.
+# So CI resolves the oldest and the newest at each run, where a committed lock would freeze the newest.
+uv.lock

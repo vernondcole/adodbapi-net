@@ -9,7 +9,7 @@ adodbapi-net runs on IronPython 3, and on CPython through pythonnet.
 
 import sys
 
-if getattr(getattr(sys, "implementation", None), "name", "") != "ironpython":
+if sys.implementation.name != "ironpython":
     # CPython: reach .NET through pythonnet's clr module
     try:
         import clr  # noqa: F401  (pythonnet; must load before any "from System import")
