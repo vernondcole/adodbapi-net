@@ -101,7 +101,9 @@ def makemdb(testfolder, mdb_name):
         dbe = None
         for suffix in (".36", ".35", ".30"):
             try:
-                dbe = Activator.CreateInstance(Type.GetTypeFromProgID("DAO.DBEngine" + suffix))
+                dbe = Activator.CreateInstance(
+                    Type.GetTypeFromProgID("DAO.DBEngine" + suffix)
+                )
                 break
             except:
                 pass

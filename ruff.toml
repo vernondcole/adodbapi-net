@@ -1,0 +1,48 @@
+# The oldest target Ruff supports. IronPython 3.4 must still be supported manually.
+target-version = "py37"
+src = [".", "test", "examples"]
+
+[format]
+docstring-code-format = true
+preview = true # Until hug-parenthesis is part of non-preview formatting
+
+[lint]
+extend-ignore = [
+  # Preserving exact existing behaviour with overly broad exceptions
+  "BLE001",
+
+  # TODO: Consider logging, or doing something with, the currently silenced exception
+  "S110",
+  # TODO: Fix in a dedicated PR
+  "B018",
+  "C408",
+  "C414",
+  "E722",
+  "EXE001",
+  "EXE005",
+  "F401",
+  "F841",
+  "FURB105",
+  "FURB157",
+  "I001",
+  "PIE790",
+  "PIE808",
+  "PLC0414",
+  "PLR0402",
+  "PLR1722",
+  "RUF012",
+  "RUF012",
+  "RUF046",
+  "RUF059",
+  "RUF100",
+  "SIM102",
+  "SIM117",
+  "TRY203",
+  "UP004",
+  "UP031",
+  "UP032",
+  "W605",
+]
+
+[lint.isort]
+combine-as-imports = true

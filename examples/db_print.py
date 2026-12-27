@@ -1,4 +1,4 @@
-""" db_print.py -- a simple demo for ADO database reads."""
+"""db_print.py -- a simple demo for ADO database reads."""
 
 import sys
 
@@ -16,10 +16,10 @@ for arg in sys.argv:
         if s[0] in cmd_args:
             kw_args[s[0]] = s[1]
 
-kw_args.setdefault(
-    "filename", "test.mdb"
-)  # assumes server is running from examples folder
-kw_args.setdefault("table_name", "Products")  # the name of the demo table
+# assumes server is running from examples folder
+kw_args.setdefault("filename", "test.mdb")
+# the name of the demo table
+kw_args.setdefault("table_name", "Products")
 
 # the server needs to select the provider based on his Python installation
 provider_switch = ["provider", "Microsoft.ACE.OLEDB.12.0", "Microsoft.Jet.OLEDB.4.0"]

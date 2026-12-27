@@ -1,4 +1,4 @@
-""" a clumsy attempt at a macro language to let the programmer execute code on the server (ex: determine 64bit)"""
+"""a clumsy attempt at a macro language to let the programmer execute code on the server (ex: determine 64bit)"""
 
 from . import is64bit as is64bit
 
@@ -14,9 +14,8 @@ def macro_call(macro_name, args, kwargs):
     --> the value to put in for kwargs['name'] = value
     """
     if isinstance(args, (str, str)):
-        args = [
-            args
-        ]  # the user forgot to pass a sequence, so make a string into args[0]
+        # the user forgot to pass a sequence, so make a string into args[0]
+        args = [args]
     new_key = args[0]
     try:
         if macro_name == "is64bit":
@@ -28,15 +27,15 @@ def macro_call(macro_name, args, kwargs):
                 except IndexError:
                     return new_key, ""  # else return blank
 
-        elif (
-            macro_name == "getuser"
-        ):  # get the name of the user the server is logged in under
+        # get the name of the user the server is logged in under
+        elif macro_name == "getuser":
             if not new_key in kwargs:
                 import getpass
 
                 return new_key, getpass.getuser()
 
-        elif macro_name == "getnode":  # get the name of the computer running the server
+        # get the name of the computer running the server
+        elif macro_name == "getnode":
             import platform
 
             try:
@@ -44,7 +43,8 @@ def macro_call(macro_name, args, kwargs):
             except IndexError:
                 return new_key, platform.node()
 
-        elif macro_name == "getenv":  # expand the server's environment variable args[1]
+        # expand the server's environment variable args[1]
+        elif macro_name == "getenv":
             import os
 
             try:
@@ -54,15 +54,13 @@ def macro_call(macro_name, args, kwargs):
             return new_key, os.environ.get(args[1], dflt)
 
         elif macro_name == "auto_security":
-            if (
-                not "user" in kwargs or not kwargs["user"]
-            ):  # missing, blank, or Null username
+            # missing, blank, or Null username
+            if not "user" in kwargs or not kwargs["user"]:
                 return new_key, "Integrated Security=SSPI"
             return new_key, "User ID=%(user)s; Password=%(password)s" % kwargs
 
-        elif (
-            macro_name == "find_temp_test_path"
-        ):  # helper function for testing ado operation -- undocumented
+        # helper function for testing ado operation -- undocumented
+        elif macro_name == "find_temp_test_path":
             import os
             import tempfile
 
@@ -88,13 +86,10 @@ def process(
         dsn = args[0]
     except IndexError:
         dsn = None
-    if isinstance(
-        dsn, dict
-    ):  # as a convenience the first argument may be django settings
+    if isinstance(dsn, dict):
+        # as a convenience the first argument may be django settings
         kwargs.update(dsn)
-    elif (
-        dsn
-    ):  # the connection string is passed to the connection as part of the keyword dictionary
+    elif dsn:  # the connection string is passed to the connection as part of the keyword dictionary
         kwargs["connection_string"] = dsn
     try:
         a1 = args[1]
@@ -129,11 +124,9 @@ def process(
         for kwarg in list(kwargs.keys()):
             if kwarg.startswith("macro_"):  # If a key defines a macro
                 macro_name = kwarg[6:]  # name without the "macro_"
-                macro_code = kwargs.pop(
-                    kwarg
-                )  # we remove the macro_key and get the code to execute
-                new_key, rslt = macro_call(
-                    macro_name, macro_code, kwargs
-                )  # run the code in the local context
+                # we remove the macro_key and get the code to execute
+                macro_code = kwargs.pop(kwarg)
+                # run the code in the local context
+                new_key, rslt = macro_call(macro_name, macro_code, kwargs)
                 kwargs[new_key] = rslt  # put the result back in the keywords dict
     return kwargs
