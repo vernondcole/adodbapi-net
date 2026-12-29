@@ -2,7 +2,7 @@
 # for Python 3.4 predates pyproject.toml metadata. Its pip installs the wheel instead, so every
 # release needs the wheel as well as the sdist.
 [build-system]
-requires = ["setuptools>=77.0.3"] # the first with SPDX license expressions
+requires = ["setuptools>=61"] # 75.3.4 is the last for Python 3.8, so no SPDX license expression below
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,8 +12,7 @@ description = "PEP 249 DB-API over ADO.NET, using OLE DB or ODBC, for IronPython
 readme = "README.md"
 # IronPython 3 reports itself as Python 3.4. On CPython, the minimum is 3.8, which this cannot express.
 requires-python = ">=3.4"
-license = "LGPL-2.1-or-later"
-license-files = ["license.txt"]
+license = { text = "LGPL-2.1-or-later" }
 authors = [
   { name = "Henrik Ekelund" },
   { name = "Vernon Cole", email = "vernondcole@gmail.com" },
@@ -34,8 +33,15 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
   "Topic :: Database",
 ]
-# IronPython has .NET built in.
-dependencies = ["pythonnet>=3.0.5; platform_python_implementation != 'IronPython'"]
+# IronPython has .NET built in. No marker can tell free-threaded Python apart: it needs pythonnet 3.2
+# from Python 3.14 on, so 3.14 with the GIL gets the same minimum.
+# TODO: PEP 780 (draft) adds a marker for that, which would let 3.14 with the GIL use pythonnet 3.1:
+# python_version == '3.14' and 'free_threaded::True' not in sys_abi_info
+# Not before IronPython's pip can parse it: an unknown marker makes the whole package fail to install.
+dependencies = [
+  "pythonnet>=3.0.5; platform_python_implementation != 'IronPython' and python_version < '3.14'",
+  "pythonnet>=3.2; platform_python_implementation != 'IronPython' and python_version >= '3.14'",
+]
 
 [project.urls]
 Homepage = "https://github.com/vernondcole/adodbapi-net"
@@ -44,9 +50,16 @@ Homepage = "https://github.com/vernondcole/adodbapi-net"
 "adodbapi in pywin32 (CPython)" = "https://github.com/mhammond/pywin32/tree/main/adodbapi"
 "Bug Tracker (CPython)" = "https://github.com/mhammond/pywin32/issues"
 
+[tool.uv]
+# Skip releases that are too new to have been vetted.
+exclude-newer = "1 week"
+# uv never runs on IronPython, and the older versions in requires-python are only for IronPython.
+environments = ["python_version >= '3.8'"]
+
 [tool.setuptools]
 platforms = ["Windows", "Linux"]
 packages = ["adodbapi"]
+license-files = ["license.txt"]
 
 [tool.setuptools.dynamic]
 version = { attr = "adodbapi.adodbapi.__version__" }

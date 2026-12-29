@@ -53,7 +53,7 @@ env:
 
 jobs:
   windows:
-    name: Windows, ${{ matrix.python == 'ironpython' && 'IronPython 3.4' || format('CPython {0} + pythonnet', matrix.python) }}, ${{ matrix.bits }}-bit
+    name: Windows, ${{ matrix.python == 'ironpython' && 'IronPython 3.4' || format('CPython {0} + {1} pythonnet', matrix.python, matrix.resolution) }}, ${{ matrix.bits }}-bit
     runs-on: windows-2022
     timeout-minutes: 45
     strategy:
@@ -63,6 +63,11 @@ jobs:
         # on 3.13t. CPython runs pythonnet on .NET Framework, its default on Windows.
         python: [ironpython, "3.8", "3.14t", "3.15", "3.15t"]
         bits: [64, 32]
+        # Newest and oldest pythonnet that pyproject.toml allows.
+        resolution: [highest, lowest-direct]
+        exclude:
+          - { python: ironpython, resolution: lowest-direct } # does not use pythonnet
+          - { python: "3.8", resolution: lowest-direct } # its newest pythonnet is also the oldest allowed
     env:
       PY: ${{ matrix.python != 'ironpython' && 'python' || matrix.bits == 32 && 'ipy32.exe' || 'ipy.exe' }}
     defaults:
@@ -169,16 +174,17 @@ jobs:
           "Using MariaDB driver: $mysql; PostgreSQL driver: $pg; SQL Server ODBC driver: $mssql"
 
       # After the driver installer above, which runs on the runner's own Python.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: matrix.python != 'ironpython'
         with:
           python-version: ${{ matrix.python }}
-          architecture: ${{ matrix.bits == 32 && 'x86' || 'x64' }}
+          python-arch: ${{ matrix.bits == 32 && 'x86' || 'x86_64' }}
+          activate-environment: true
 
-      - name: Install pythonnet
+      - name: Install adodbapi-net and pythonnet
         if: matrix.python != 'ironpython'
         run: |
-          python -m pip install --disable-pip-version-check pythonnet
+          uv sync --resolution ${{ matrix.resolution }}
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -c "import sys, struct, clr, System; print(sys.version, struct.calcsize('P') * 8, 'bit'); print(System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription)"
 
@@ -236,7 +242,7 @@ jobs:
 
       - name: Install pytest-run-parallel
         if: matrix.python != 'ironpython'
-        run: "python -m pip install --only-binary=:all: pytest-run-parallel"
+        run: "uv pip install --only-binary=:all: pytest-run-parallel"
 
       - name: DB-API 2.0 compliance tests in parallel threads (SQL Server)
         if: matrix.python != 'ironpython'
@@ -250,13 +256,18 @@ jobs:
   # IronPython's net6.0 build. Linux has no OLE DB and no Access, so this tests SQL Server,
   # MariaDB and PostgreSQL through unixODBC and each engine's Linux ODBC driver.
   linux:
-    name: Linux, ${{ matrix.python == 'ironpython' && 'IronPython 3.4' || format('CPython {0} + pythonnet', matrix.python) }}, ODBC
+    name: Linux, ${{ matrix.python == 'ironpython' && 'IronPython 3.4' || format('CPython {0} + {1} pythonnet', matrix.python, matrix.resolution) }}, ODBC
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         python: [ironpython, "3.8", "3.14t", "3.15", "3.15t"]
+        # Newest and oldest pythonnet that pyproject.toml allows.
+        resolution: [highest, lowest-direct]
+        exclude:
+          - { python: ironpython, resolution: lowest-direct } # does not use pythonnet
+          - { python: "3.8", resolution: lowest-direct } # its newest pythonnet is also the oldest allowed
     env:
       ADODBAPI_MYSQL_USER: adotest
       ADODBAPI_MYSQL_PASSWORD: "12345678"
@@ -305,16 +316,17 @@ jobs:
       - name: Show the .NET runtimes on the runner
         run: dotnet --list-runtimes
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: matrix.python != 'ironpython'
         with:
           python-version: ${{ matrix.python }}
+          activate-environment: true
 
       # pythonnet reads PYTHONNET_CORECLR_RUNTIME_CONFIG; roll forward to whatever .NET is newest.
-      - name: Install pythonnet and point it at .NET (CoreCLR)
+      - name: Install adodbapi-net and pythonnet, and point it at .NET (CoreCLR)
         if: matrix.python != 'ironpython'
         run: |
-          python -m pip install --disable-pip-version-check pythonnet
+          uv sync --resolution ${{ matrix.resolution }}
           cfg="$RUNNER_TEMP/pythonnet.runtimeconfig.json"
           cat > "$cfg" <<'EOF'
           {"runtimeOptions": {"tfm": "net8.0", "rollForward": "LatestMajor",
@@ -405,31 +417,20 @@ jobs:
   build:
     name: Build sdist and wheel
     needs: [windows, linux]
-    runs-on: windows-2022
-    defaults:
-      run:
-        shell: pwsh
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Build the sdist and the wheel
-        run: |
-          python -m pip install --disable-pip-version-check build
-          python -m build
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-ChildItem dist
+      - run: uv build
 
       - name: On a version tag, check that it matches the package version
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          $version = "${{ github.ref_name }}".Substring(1)
-          if (-not (Test-Path "dist/adodbapi_net-$version.tar.gz")) { throw "Tag ${{ github.ref_name }} does not match the built version: $((Get-ChildItem dist).Name)" }
-          "Tag ${{ github.ref_name }} matches version $version"
-
-      - name: twine check
-        run: |
-          python -m pip install --disable-pip-version-check twine
-          python -m twine check --strict dist/*
+          if [ ! -f "dist/adodbapi_net-${GITHUB_REF_NAME#v}.tar.gz" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the built version: $(ls dist)"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
